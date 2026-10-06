@@ -99,7 +99,8 @@ def test_buttons(adapter, article, admin, locales):
         for hook in hooks.get_hooks("register_page_header_buttons")
         for button in hook(article, admin.user, "edit")
     ]
-    assert any(button.url == url(adapter, article) for button in buttons)
+    [ours] = [button for button in buttons if button.url == url(adapter, article)]
+    assert ours.allow_in_dropdown and "button-secondary" not in ours.classname  # a menu item
     german = article.copy_for_translation(locales["de"])
     buttons = [
         button.url

@@ -3,7 +3,7 @@
 from django.urls import include, path
 from django.utils.translation import gettext_lazy as _
 from wagtail import hooks
-from wagtail.admin.widgets import ListingButton
+from wagtail.admin.widgets.button import Button  # a menu item in the "⋯" dropdowns
 
 from . import views
 from .adapter import is_page, snippet_models
@@ -29,7 +29,7 @@ def _button(obj, user):
     source = adapter.get_object(adapter.external_key(obj))
     if source is None or not views.can_edit(user, source):
         return
-    yield ListingButton(LABEL, views.status_url(source), priority=70, icon_name="globe")
+    yield Button(LABEL, views.status_url(source), priority=70, icon_name="globe")
 
 
 def page_buttons(page, user, view_name=None, next_url=None):
