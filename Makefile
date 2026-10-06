@@ -1,4 +1,4 @@
-.PHONY: help install check lint format test
+.PHONY: help install check lint format test matrix test-versions
 
 help:  ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -18,3 +18,24 @@ format:  ## Apply ruff fixes and formatting
 
 test:  ## Run the tests (SQLite, no services needed)
 	uv run pytest
+
+# Supported combinations: Wagtail 7.0 LTS with Django 5.2 (Python 3.10–3.13), Wagtail 8 with
+# Django 5.2 and 6.0 (oldest and newest Python of each). Each runs in a throwaway environment,
+# not the lockfile's; the core comes from CORE (default: the checkout next to this repository).
+MATRIX := 3.10:5.2:7.0 3.13:5.2:7.0 3.12:5.2:8.0 3.12:6.0:8.0 3.14:6.0:8.0
+# wagtail-localize 1.14 needs Wagtail 8.
+LOCALIZE_7.0 := <1.14
+CORE ?= ../ponyglot
+
+matrix:  ## Run the tests on every supported Python × Django × Wagtail combination
+	@set -e; for combo in $(MATRIX); do \
+		py=$${combo%%:*}; rest=$${combo#*:}; \
+		$(MAKE) --no-print-directory test-versions PY=$$py DJANGO=$${rest%%:*} WAGTAIL=$${rest#*:}; \
+	done
+
+test-versions:  ## One combination: make test-versions PY=3.10 DJANGO=5.2 WAGTAIL=7.0
+	@echo "--- Python $(PY), Django $(DJANGO), Wagtail $(WAGTAIL)"
+	uv run --no-project --isolated --python $(PY) --with-editable . --with-editable $(CORE) \
+		--with "django==$(DJANGO).*" --with "wagtail==$(WAGTAIL).*" --with "wagtail-localize$(LOCALIZE_$(WAGTAIL))" \
+		--with pytest --with pytest-django \
+		python -m pytest -q -p no:cacheprovider

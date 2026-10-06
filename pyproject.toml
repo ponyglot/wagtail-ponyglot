@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "wagtail-ponyglot"
 version = "0.1.0.dev0"
-description = "Wagtail connector for Ponyglot: translate pages through wagtail-localize with glossary, translation memory and delta sync."
+description = "Wagtail connector for Ponyglot: translate pages and snippets through wagtail-localize with glossary, translation memory and delta sync."
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -13,7 +13,7 @@ authors = [{ name = "Fabian Braun", email = "hello@ponyglot.app" }]
 requires-python = ">=3.10"
 dependencies = [
   "Django>=5.2",
-  "wagtail>=7.0",
+  "wagtail>=7.0,<9",
   "wagtail-localize>=1.12",
   "ponyglot>=0.1.0.dev0",
 ]
@@ -25,6 +25,7 @@ classifiers = [
   "Framework :: Django :: 6.0",
   "Framework :: Wagtail",
   "Framework :: Wagtail :: 7",
+  "Framework :: Wagtail :: 8",
   "Intended Audience :: Developers",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",

@@ -1,7 +1,7 @@
 # wagtail-ponyglot
 
-Wagtail connector for Ponyglot: translate pages through **wagtail-localize** with glossary,
-translation memory and delta sync. Translations arrive as **drafts** in wagtail-localize's
+Wagtail connector for Ponyglot: translate pages and snippets through **wagtail-localize** with
+glossary, translation memory and delta sync. Translations arrive as **drafts** in wagtail-localize's
 translation editor; nothing is published until an editor publishes it.
 
 **Early access, alpha.** Requires Python 3.10+, Django 5.2+, Wagtail 7+, wagtail-localize
@@ -41,9 +41,12 @@ Run `python manage.py ponyglot sync` periodically (cron, or `--loop 60` as a wor
 
 ## What is translated
 
-Every **live page in the source language**. Wagtail keeps one page per locale, linked by
-`translation_key`; a unit is `wagtail:page:<translation_key>`. Drafts aren't sent: publishing
-a source page sends its new content with the next sync.
+Every **live page in the source language**, and every **translatable snippet**
+(`TranslatableMixin`) registered with Wagtail. Wagtail keeps one object per locale, linked by
+`translation_key`; a unit is `wagtail:page:<translation_key>` or
+`wagtail:snippet:<app_label.model>:<translation_key>`. Drafts aren't sent: publishing a source
+page or snippet sends its new content with the next sync (saving, for snippets without draft
+states). Limit the snippets with `WAGTAIL["SNIPPETS"]`.
 
 The texts are the strings **wagtail-localize** extracts, so its configuration applies
 (`translatable_fields`, `SynchronizedField`): model fields like the title and search
@@ -64,8 +67,21 @@ and the translated page gets a **draft revision** with all of them:
 | an alias of the source page | becomes its own page; live it shows what it showed before, the translation is its draft |
 | translated by hand, or its wagtail-localize sync was stopped | not written; the translations wait in **Ponyglot → Translation suggestions** |
 
+Snippets with draft states (`DraftStateMixin`) work like pages, without parents or aliases.
+Snippets **without** draft states would go live on saving: Ponyglot writes their strings into
+translations wagtail-localize already synchronises, and an editor saves them in its editor
+(that's the approval). A snippet that isn't translated yet isn't created: translate it in
+wagtail-localize first (*Translate*), and the waiting translations follow.
+
 A string an editor translated by hand in wagtail-localize is never overwritten; the new
 translation waits as a suggestion (applying it there overwrites the string).
+
+**In the Wagtail admin**, *Ponyglot translations* (page header, page and snippet listings)
+shows an object's state per language from the cloud: texts missing or changed, on their way,
+held by QA, in a draft or waiting. **Translate what's missing or changed** requests a
+translation (large ones ask for confirmation), **Fetch translations now** brings finished ones
+in, and **Review and publish** opens the translated draft. If no sync ran lately, opening the
+view fetches the object's translations first.
 
 **Review and approve** in wagtail-localize's editor, as usual: editors change strings there and
 publish. Publishing reports the approval to Ponyglot, with the editors' changes (they go into
@@ -74,6 +90,19 @@ the translation memory). Deleting the translated page rejects what was waiting i
 **QA:** wagtail-localize's editor doesn't show Ponyglot's QA findings, so translations with QA
 errors stay in Ponyglot's review queue (dashboard) until they're fixed or released there.
 
+## "Machine translate" in wagtail-localize
+
+```python
+WAGTAILLOCALIZE_MACHINE_TRANSLATOR = {
+    "CLASS": "wagtail_ponyglot.machine_translator.PonyglotMachineTranslator",
+}
+```
+
+wagtail-localize's **Machine translate** button then fills empty strings from the translations
+Ponyglot already delivered to this site for the same source text (approved ones with editors'
+corrections first; rejected ones never). Nothing is sent to an engine or billed. Strings
+Ponyglot hasn't translated stay empty: request them with *Ponyglot translations*.
+
 ## Settings
 
 ```python
@@ -81,20 +110,20 @@ PONYGLOT = {
     ...,
     "WAGTAIL": {
         "USER": "ponyglot",  # the inactive user that authors the drafts
+        "SNIPPETS": ["home.footer"],  # translatable snippet models to sync; default: all
+        "FETCH_AFTER_MINUTES": 15,  # the admin view fetches translations if none came since
     },
 }
 ```
-
-## Not yet
-
-- Snippets (translatable snippets work in wagtail-localize; the connector syncs pages only).
-- "Machine translate" in wagtail-localize's editor through Ponyglot.
 
 ## Development
 
 ```sh
 make install   # the core from ../ponyglot
 make check     # ruff and the tests (SQLite)
+make matrix    # every supported Python × Django × Wagtail combination
 ```
+
+Supported: Wagtail 7.0 LTS with Django 5.2, Wagtail 8 with Django 5.2 and 6.0.
 
 BSD-3-Clause. Contact: hello@ponyglot.app

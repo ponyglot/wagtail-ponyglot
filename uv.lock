@@ -1173,7 +1173,7 @@ dev = [
 requires-dist = [
     { name = "django", specifier = ">=5.2" },
     { name = "ponyglot", editable = "../ponyglot" },
-    { name = "wagtail", specifier = ">=7.0" },
+    { name = "wagtail", specifier = ">=7.0,<9" },
     { name = "wagtail-localize", specifier = ">=1.12" },
 ]
 

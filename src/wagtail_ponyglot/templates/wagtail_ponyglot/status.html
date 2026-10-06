@@ -1,0 +1,58 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{{ title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="globe" %}
+  <div class="nice-padding">
+    <p><a href="{{ edit_url }}">{% translate "Back to editing" %}</a></p>
+    {% if cloud_error %}
+      <div class="help-block help-warning">{% icon name="warning" %}<p>{{ cloud_error }}</p></div>
+    {% endif %}
+    {% if fetched %}
+      <p class="help-block help-info">{% blocktranslate count counter=fetched.delivered %}Fetched {{ counter }} translation from Ponyglot.{% plural %}Fetched {{ counter }} translations from Ponyglot.{% endblocktranslate %}</p>
+    {% endif %}
+
+    <table class="listing">
+      <thead><tr><th>{% translate "Language" %}</th><th>{% translate "State" %}</th><th>{% translate "Next step" %}</th></tr></thead>
+      <tbody>
+        {% for language in languages %}
+          <tr>
+            <td>{{ language.name }}</td>
+            <td>
+              {% if language.no_locale %}{% translate "No Wagtail locale for this language." %}
+              {% elif language.done %}✓ {% translate "Translated" %}
+              {% else %}
+                <ul>
+                  {% if language.untranslated %}<li>{% blocktranslate count counter=language.untranslated %}{{ counter }} text missing or changed{% plural %}{{ counter }} texts missing or changed{% endblocktranslate %}</li>{% endif %}
+                  {% if language.translating %}<li>{% translate "Ponyglot is translating" %}</li>{% endif %}
+                  {% if language.in_review %}<li>{% blocktranslate count counter=language.in_review %}{{ counter }} text on its way{% plural %}{{ counter }} texts on their way{% endblocktranslate %}</li>{% endif %}
+                  {% if language.held %}<li>{% blocktranslate count counter=language.held %}{{ counter }} text held by QA in Ponyglot{% plural %}{{ counter }} texts held by QA in Ponyglot{% endblocktranslate %}{% if language.attention_url %} · <a href="{{ language.attention_url }}" target="_blank" rel="noopener">{% translate "Review in Ponyglot" %}</a>{% endif %}</li>{% endif %}
+                  {% if language.drafted %}<li>{% blocktranslate count counter=language.drafted %}{{ counter }} translation in a draft{% plural %}{{ counter }} translations in a draft{% endblocktranslate %}</li>{% endif %}
+                  {% if language.waiting %}<li>{% blocktranslate count counter=language.waiting %}{{ counter }} translation waiting (not written: translated by hand, or the parent page isn't translated){% plural %}{{ counter }} translations waiting (not written: translated by hand, or the parent page isn't translated){% endblocktranslate %}</li>{% endif %}
+                </ul>
+              {% endif %}
+            </td>
+            <td>
+              {% if language.review_url %}<a class="button button-small" href="{{ language.review_url }}">{% translate "Review and publish" %}</a>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="w-mt-6">
+      {% if translate_due and not translating %}
+        <form method="post" action="{% url 'wagtail_ponyglot:translate' key %}" style="display:inline">{% csrf_token %}
+          {% for code in untranslated %}<input type="hidden" name="languages" value="{{ code }}">{% endfor %}
+          <button class="button" type="submit">{% translate "Translate what's missing or changed" %}</button>
+        </form>
+      {% endif %}
+      {% if ready or not last_fetch %}
+        <form method="post" action="{% url 'wagtail_ponyglot:fetch' key %}" style="display:inline">{% csrf_token %}
+          <button class="button button-secondary" type="submit">{% blocktranslate count counter=ready %}Fetch translations now ({{ counter }} ready){% plural %}Fetch translations now ({{ counter }} ready){% endblocktranslate %}</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if last_fetch %}<p class="help">{% blocktranslate with when=last_fetch.finished_at|timesince %}Translations last fetched {{ when }} ago.{% endblocktranslate %}</p>{% endif %}
+  </div>
+{% endblock %}

@@ -1,11 +1,12 @@
-"""Page changes → sync and review outcomes.
+"""Page and snippet changes → sync and review outcomes.
 
-- Publishing or unpublishing a source-language page marks its unit for the next sync.
-- Publishing a translated page is the approval: the translations written into its draft are
-  reported as approved, with the editor's final text where they changed it in
-  wagtail-localize's editor.
-- Deleting the source-language page deletes the unit; deleting a translated page rejects the
-  translations waiting in its draft.
+- Publishing or unpublishing a source-language page (or snippet with draft states) marks its
+  unit for the next sync; saving a source-language snippet without draft states does too.
+- Publishing a translation is the approval (saving one, for snippets without draft states):
+  the translations written into it are reported as approved, with the editor's final text
+  where they changed it in wagtail-localize's editor.
+- Deleting the source-language object deletes the unit; deleting a translation rejects the
+  translations waiting in it.
 """
 
 from django.utils import timezone
@@ -13,7 +14,7 @@ from ponyglot import state
 from ponyglot.conf import get_config
 from ponyglot.models import Suggestion, SuggestionStatus
 
-from .adapter import PREFIX, locale_for
+from .adapter import has_drafts, is_page, locale_for, snippet_models
 
 
 def _adapter():
@@ -22,52 +23,65 @@ def _adapter():
     return registry.get("wagtail")
 
 
-def _language(page):
-    """The configured language code of a page's locale, or None."""
+def _tracked(obj):
+    if is_page(obj):
+        return obj.depth > 1
+    return type(obj) in snippet_models()
+
+
+def _language(obj):
+    """The configured language code of an object's locale, or None."""
     for code in get_config().languages:
         locale = locale_for(code)
-        if locale is not None and locale.pk == page.locale_id:
+        if locale is not None and locale.pk == obj.locale_id:
             return code
     return None
 
 
-def _is_source(page):
-    return _language(page) == get_config().source_language
+def _is_source(obj):
+    return _language(obj) == get_config().source_language
 
 
-def _drafted(page, language):
+def _drafted(obj, language):
     return Suggestion.objects.filter(
-        external_key=f"{PREFIX}{page.translation_key}",
+        external_key=_adapter().external_key(obj),
         language=language,
         status=SuggestionStatus.DRAFTED,
     )
 
 
 def published(sender, instance, **kwargs):
-    page = instance
-    if page.depth == 1:
+    """Pages (`page_published`) and snippets with draft states (`published`)."""
+    if not _tracked(instance):
         return
-    if _is_source(page):
-        state.mark_dirty(_adapter(), page)
+    if _is_source(instance):
+        state.mark_dirty(_adapter(), instance)
         return
-    language = _language(page)
+    language = _language(instance)
     if language is not None:
-        approve(page, language)
+        approve(instance, language)
 
 
 def unpublished(sender, instance, **kwargs):
-    if instance.depth > 1 and _is_source(instance):
+    if _tracked(instance) and _is_source(instance):
         state.mark_dirty(_adapter(), instance)  # no live source: the unit is removed
 
 
-def approve(page, language):
-    """The translated page was published: report what the editor approved."""
+def saved(sender, instance, raw=False, **kwargs):
+    """Snippets without draft states: saving is publishing."""
+    if raw or is_page(instance) or has_drafts(instance) or not _tracked(instance):
+        return
+    published(sender, instance)
+
+
+def approve(obj, language):
+    """The translation was published: report what the editor approved."""
     adapter = _adapter()
-    source = adapter.get_object(f"{PREFIX}{page.translation_key}")
+    source = adapter.get_object(adapter.external_key(obj))
     now = timezone.now()
-    for suggestion in _drafted(page, language):
+    for suggestion in _drafted(obj, language):
         text = adapter.target_value(source, suggestion.field, language) if source else None
-        if text is None:  # the string is gone from the page
+        if text is None:  # the string is gone
             suggestion.status = SuggestionStatus.REJECTED
         else:
             suggestion.status = SuggestionStatus.APPLIED
@@ -77,10 +91,10 @@ def approve(page, language):
         suggestion.save(update_fields=["status", "final_text", "decided_at"])
 
 
-def page_deleted(sender, instance, **kwargs):
-    from wagtail.models import Page
+def deleted(sender, instance, **kwargs):
+    from wagtail.models import TranslatableMixin
 
-    if not isinstance(instance, Page) or instance.depth == 1:
+    if not isinstance(instance, TranslatableMixin) or not _tracked(instance):
         return
     if _is_source(instance):
         state.mark_deleted(_adapter(), instance)

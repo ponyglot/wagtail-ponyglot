@@ -1,0 +1,16 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{{ title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="globe" %}
+  <div class="nice-padding">
+    <p>{% blocktranslate with object=object c=estimate.estimated_characters s=estimate.estimated_segments %}Translating “{{ object }}” sends {{ s }} texts ({{ c }} characters) and needs your confirmation.{% endblocktranslate %}</p>
+    {% if estimate.cost.overage_characters %}<div class="help-block help-warning">{% icon name="warning" %}<p>{% blocktranslate with o=estimate.cost.overage_characters %}{{ o }} characters exceed this month's included volume and are billed as overage.{% endblocktranslate %}</p></div>{% endif %}
+    <form method="post" action="{% url 'wagtail_ponyglot:translate' key %}">{% csrf_token %}
+      {% for code in languages %}<input type="hidden" name="languages" value="{{ code }}">{% endfor %}
+      <input type="hidden" name="confirm" value="1">
+      <button class="button" type="submit">{% translate "Translate" %}</button>
+      <a class="button button-secondary" href="{% url 'wagtail_ponyglot:status' key %}">{% translate "Cancel" %}</a>
+    </form>
+  </div>
+{% endblock %}

@@ -1,10 +1,15 @@
-"""Writing translations into Wagtail pages, through wagtail-localize.
+"""Writing translations into Wagtail pages and snippets, through wagtail-localize.
 
 Each translated string becomes a wagtail-localize string translation (machine, tool
-"Ponyglot") of the page's source string in its context, so editors see and edit it in
+"Ponyglot") of the object's source string in its context, so editors see and edit it in
 wagtail-localize's translation editor. Then the translated page gets a **draft revision**
 built from all its strings; the live page doesn't change until an editor publishes it
-(signals.py reports that as the approval):
+(signals.py reports that as the approval). Snippets with draft states work the same way
+(without parents or aliases). Snippets without draft states would go live on saving: only
+their strings are written, into translations wagtail-localize already synchronises, and an
+editor saves them in its editor (the approval); a new one isn't created.
+
+Pages:
 
 - no page in the target locale yet: it's created as a draft (wagtail-localize's
   `create_or_update_translation`, not published). Its parent page must exist in that locale
@@ -34,7 +39,7 @@ from ponyglot.models import Suggestion, SuggestionStatus
 
 from . import conf
 from . import segments as strings
-from .adapter import locale_for
+from .adapter import has_drafts, is_page, locale_for
 
 logger = logging.getLogger(__name__)
 TOOL_NAME = "Ponyglot"
@@ -57,50 +62,52 @@ def service_user():
 
 
 def deliver(adapter, results):
-    """Store results as suggestions; write each page × language into a draft."""
+    """Store results as suggestions; write each object × language into a draft."""
     handled, groups = [], defaultdict(list)
     for result in results:
-        page = adapter.get_object(result["unit"])
-        if page is None or is_excluded(result["unit"], result["language"]):
+        obj = adapter.get_object(result["unit"])
+        if obj is None or is_excluded(result["unit"], result["language"]):
             handled.append(result["id"])
         else:
-            groups[(result["unit"], result["language"])].append((page, result))
+            groups[(result["unit"], result["language"])].append((obj, result))
     # Parents first: a translated page needs its parent in the same locale.
-    for (_, language), items in sorted(groups.items(), key=lambda group: group[1][0][0].depth):
-        page = items[0][0]
+    for (_, language), items in sorted(groups.items(), key=lambda group: _depth(group[1][0][0])):
+        obj = items[0][0]
         with transaction.atomic():
             fresh = [s for s in (_store(adapter, result) for _, result in items) if s]
             if fresh:
-                write(adapter, page, language, fresh)
+                write(adapter, obj, language, fresh)
         handled += [result["id"] for _, result in items]
     retry_waiting(adapter)
     return handled
 
 
 def retry_waiting(adapter):
-    """Write pending translations of pages that had no translated parent, once it exists."""
+    """Write pending translations that couldn't be written before, once they can: pages whose
+    parent is translated now, snippets without draft states that are translated now."""
     waiting = defaultdict(list)
     pending = Suggestion.objects.filter(adapter=adapter.name, status=SuggestionStatus.PENDING)
     for suggestion in pending:
         waiting[(suggestion.external_key, suggestion.language)].append(suggestion)
-    pages = {key: adapter.get_object(key) for key in {key for key, _language in waiting}}
+    objects = {key: adapter.get_object(key) for key in {key for key, _language in waiting}}
     for (key, language), suggestions in sorted(
-        waiting.items(), key=lambda item: pages[item[0][0]].depth if pages[item[0][0]] else 0
+        waiting.items(), key=lambda item: _depth(objects[item[0][0]])
     ):
-        page, locale = pages[key], locale_for(language)
-        if page is None or locale is None or page.get_translation_or_none(locale) is not None:
-            continue  # only pages still missing in that locale
-        parent = page.get_parent()
-        if parent.depth > 1 and parent.get_translation_or_none(locale) is None:
+        obj, locale = objects[key], locale_for(language)
+        if obj is None or locale is None or not _writable_now(obj, locale):
             continue
         with transaction.atomic():
-            write(adapter, page, language, suggestions)
+            write(adapter, obj, language, suggestions)
 
 
-def write(adapter, page, language, suggestions):
-    """Write suggestions whose source is current into the page's draft; mark them drafted.
+def _depth(obj):
+    return getattr(obj, "depth", 0) or 0
+
+
+def write(adapter, obj, language, suggestions):
+    """Write suggestions whose source is current into the object's draft; mark them drafted.
     Suggestions for a source that changed meanwhile become outdated (translated again)."""
-    sources = adapter.source_strings(page)
+    sources = adapter.source_strings(obj)
     current, now = [], timezone.now()
     for suggestion in suggestions:
         source = sources.get(suggestion.field)
@@ -112,26 +119,39 @@ def write(adapter, page, language, suggestions):
             suggestion.save(update_fields=["status", "decided_at"])
         else:
             current.append(suggestion)
-    written = write_values(page, language, {s.field: s.text for s in current})
+    written = write_values(obj, language, {s.field: s.text for s in current})
     Suggestion.objects.filter(pk__in=[s.pk for s in current if s.field in written]).update(
         status=SuggestionStatus.DRAFTED
     )
 
 
-def write_values(page, language, values, *, force=False):
-    """Write `{segment key: text}` and save the page's draft in `language`. Returns the keys
+def _writable_now(obj, locale):
+    target = obj.get_translation_or_none(locale)
+    if is_page(obj):
+        if target is not None:
+            return False  # it was written, or isn't writable (by hand)
+        parent = obj.get_parent()
+        return parent.depth == 1 or parent.get_translation_or_none(locale) is not None
+    return target is not None and not has_drafts(obj)
+
+
+def write_values(obj, language, values, *, force=False):
+    """Write `{segment key: text}` and save the object's draft in `language`. Returns the keys
     written; empty if nothing could be (they stay pending)."""
     from wagtail_localize.models import Translation, TranslationSource
 
     locale = locale_for(language)
     if locale is None:
         return set()
-    source, _ = TranslationSource.update_or_create_from_instance(page)
-    target = page.get_translation_or_none(locale)
+    source, _ = TranslationSource.update_or_create_from_instance(obj)
+    target = obj.get_translation_or_none(locale)
     translation = Translation.objects.filter(source=source, target_locale=locale).first()
     synced = translation is not None and translation.enabled
-    if target is not None and not target.alias_of_id and not synced and not force:
+    alias = target is not None and getattr(target, "alias_of_id", None)
+    if target is not None and not alias and not synced and not force:
         return set()  # translated by hand, or its wagtail-localize sync was stopped
+    if target is None and not has_drafts(obj):
+        return set()  # creating it would publish it
     try:
         with transaction.atomic():
             written = _write_strings(source, locale, values, force=force)
@@ -142,9 +162,10 @@ def write_values(page, language, values, *, force=False):
             elif not translation.enabled:
                 translation.enabled = True
                 translation.save(update_fields=["enabled"])
-            _save_draft(source, locale, target)
+            if has_drafts(obj):
+                _save_draft(source, locale, target)
     except NotWritten as reason:
-        logger.info("Translation of %s into %s waits: %s", page, language, reason)
+        logger.info("Translation of %s into %s waits: %s", obj, language, reason)
         return set()
     return written
 
@@ -226,16 +247,17 @@ def _save_draft(source, locale, target):
         except ValidationError as error:
             raise NotWritten(error) from error
         return
-    if target.alias_of_id:
+    if getattr(target, "alias_of_id", None):
         # Its own page from now on; live it still shows the source content it showed.
         target = target.specific
         target.alias_of_id = None
         target.save(update_fields=["alias_of_id"], clean=False)
         target.save_revision(user=user, changed=False, clean=False)
     instance = source.get_ephemeral_translated_instance(locale, fallback=True)
-    instance.slug = find_available_slug(
-        instance.get_parent(), slugify(instance.slug), ignore_page_id=instance.pk
-    )
+    if is_page(instance):
+        instance.slug = find_available_slug(
+            instance.get_parent(), slugify(instance.slug), ignore_page_id=instance.pk
+        )
     try:
         instance.save_revision(user=user, log_action=True)
     except ValidationError as error:

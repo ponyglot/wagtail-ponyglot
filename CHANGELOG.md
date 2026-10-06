@@ -18,3 +18,12 @@ First release: Ponyglot for Wagtail pages, through wagtail-localize. Depends on 
   editors' changes; deleting it rejects them. Publishing, unpublishing or deleting a source
   page updates the unit with the next sync.
 - System checks: wagtail-localize installed, Wagtail i18n enabled.
+- Translatable snippets (`wagtail:snippet:<app_label.model>:<translation_key>`): with draft
+  states like pages; without them, strings only, approved when an editor saves the
+  translation. `WAGTAIL["SNIPPETS"]` limits them.
+- *Ponyglot translations* in the Wagtail admin (page header, page and snippet listings): the
+  state per language from the cloud, translate (with cost confirmation), fetch, review the
+  draft; fetches first when no sync ran within `WAGTAIL["FETCH_AFTER_MINUTES"]`.
+- wagtail-localize's **Machine translate** answered from Ponyglot's delivered translations
+  (`PonyglotMachineTranslator`): no engine call, nothing billed.
+- Tested on Wagtail 7.0 LTS (Django 5.2) and Wagtail 8 (Django 5.2, 6.0): `make matrix`.
