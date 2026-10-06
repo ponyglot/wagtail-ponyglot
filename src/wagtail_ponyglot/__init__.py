@@ -1,6 +1,4 @@
-"""Wagtail connector for Ponyglot: a wagtail-localize backend with glossary, translation memory and delta sync.
+"""Wagtail connector for Ponyglot: translate pages through wagtail-localize with glossary,
+translation memory and delta sync."""
 
-Placeholder release; see https://ponyglot.app.
-"""
-
-__version__ = "0.0.1"
+__version__ = "0.1.0.dev0"

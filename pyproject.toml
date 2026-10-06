@@ -4,21 +4,67 @@ build-backend = "uv_build"
 
 [project]
 name = "wagtail-ponyglot"
-version = "0.0.1"
-description = "Wagtail connector for Ponyglot: a wagtail-localize backend with glossary, translation memory and delta sync."
+version = "0.1.0.dev0"
+description = "Wagtail connector for Ponyglot: translate pages through wagtail-localize with glossary, translation memory and delta sync."
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Fabian Braun", email = "hello@ponyglot.app" }]
 requires-python = ">=3.10"
+dependencies = [
+  "Django>=5.2",
+  "wagtail>=7.0",
+  "wagtail-localize>=1.12",
+  "ponyglot>=0.1.0.dev0",
+]
 classifiers = [
-  "Development Status :: 1 - Planning",
+  "Development Status :: 3 - Alpha",
+  "Environment :: Web Environment",
   "Framework :: Django",
+  "Framework :: Django :: 5.2",
+  "Framework :: Django :: 6.0",
   "Framework :: Wagtail",
+  "Framework :: Wagtail :: 7",
   "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Internet :: WWW/HTTP :: Dynamic Content :: Content Management System",
   "Topic :: Software Development :: Localization",
 ]
 
 [project.urls]
 Homepage = "https://ponyglot.app"
+Documentation = "https://docs.ponyglot.app"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-django>=4.9",
+  "ruff>=0.12",
+]
+
+# Until the core is released, develop against the checkout next to this repository.
+[tool.uv.sources]
+ponyglot = { path = "../ponyglot", editable = true }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"tests/testapp/migrations/**" = ["E501"]
