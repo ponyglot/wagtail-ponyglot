@@ -83,6 +83,15 @@ translation (large ones ask for confirmation), **Fetch translations now** brings
 in, and **Review and publish** opens the translated draft. If no sync ran lately, opening the
 view fetches the object's translations first.
 
+**The translation dashboard** (sidebar: *Translations*) covers the whole site: per language,
+texts missing or changed, held by QA or waiting; **Translate everything missing or changed**
+and **Sync now**; and the documents that need attention (filtered by content type and
+language), each linking to its *Ponyglot translations* view, with a bulk **Translate the
+selected documents**. The admin's home page shows a short summary per language (cached for 5
+minutes). Both need the permission *Can use the translation dashboard* (superusers have it;
+for groups: *Settings → Groups → Other permissions*). It's the Django admin's *Ponyglot ›
+Translation dashboard*, for sites that use Wagtail's admin only.
+
 **Review and approve** in wagtail-localize's editor, as usual: editors change strings there and
 publish. Publishing reports the approval to Ponyglot, with the editors' changes (they go into
 the translation memory). Deleting the translated page rejects what was waiting in its draft.

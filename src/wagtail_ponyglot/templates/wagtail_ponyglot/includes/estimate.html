@@ -1,0 +1,2 @@
+{% load i18n wagtailadmin_tags %}<p>{% blocktranslate with c=estimate.estimated_characters s=estimate.estimated_segments %}This translation sends {{ s }} texts ({{ c }} characters) and needs your confirmation.{% endblocktranslate %}</p>
+{% if estimate.cost.overage_characters %}<div class="help-block help-warning">{% icon name="warning" %}<p>{% blocktranslate with o=estimate.cost.overage_characters %}{{ o }} characters exceed this month's included volume and are billed as overage.{% endblocktranslate %}</p></div>{% endif %}

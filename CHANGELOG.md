@@ -24,6 +24,10 @@ First release: Ponyglot for Wagtail pages, through wagtail-localize. Depends on 
 - *Ponyglot translations* in the Wagtail admin (page header, page and snippet listings): the
   state per language from the cloud, translate (with cost confirmation), fetch, review the
   draft; fetches first when no sync ran within `WAGTAIL["FETCH_AFTER_MINUTES"]`.
+- **Translation dashboard** in the Wagtail admin (sidebar: *Translations*, permission
+  `ponyglot.use_dashboard`, also in Wagtail's group editor): the site per language,
+  site-wide translate and sync, the documents that need attention with filters and a bulk
+  translate; a summary panel on the admin's home page (cached for 5 minutes).
 - wagtail-localize's **Machine translate** answered from Ponyglot's delivered translations
   (`PonyglotMachineTranslator`): no engine call, nothing billed.
 - Tested on Wagtail 7.0 LTS (Django 5.2) and Wagtail 8 (Django 5.2, 6.0): `make matrix`.

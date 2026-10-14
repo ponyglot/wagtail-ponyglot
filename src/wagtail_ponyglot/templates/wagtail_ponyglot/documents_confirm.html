@@ -1,0 +1,16 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{{ title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="globe" %}
+  <div class="nice-padding">
+    {% include "wagtail_ponyglot/includes/estimate.html" %}
+    <form method="post" action="{{ action_url }}">{% csrf_token %}
+      {% for key in keys %}<input type="hidden" name="keys" value="{{ key }}">{% endfor %}
+      <input type="hidden" name="action" value="translate">
+      <input type="hidden" name="confirm" value="1">
+      <button class="button" type="submit">{% translate "Translate" %}</button>
+      <a class="button button-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+    </form>
+  </div>
+{% endblock %}

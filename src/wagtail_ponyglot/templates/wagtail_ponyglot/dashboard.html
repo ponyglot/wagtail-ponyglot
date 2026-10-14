@@ -1,0 +1,122 @@
+{% extends "wagtailadmin/base.html" %}
+{% load i18n wagtailadmin_tags %}
+{% block titletag %}{{ title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=title icon="globe" %}
+  <div class="nice-padding">
+    {# The site per language #}
+    {% if site.cloud_error %}
+      <div class="help-block help-warning">{% icon name="warning" %}<p>{{ site.cloud_error }}</p></div>
+    {% elif site.all_done %}
+      <div class="help-block help-info">{% icon name="success" %}<p>{% translate "Every language is up to date." %}</p></div>
+    {% endif %}
+    <table class="listing">
+      <thead><tr><th>{% translate "Language" %}</th><th>{% translate "State" %}</th></tr></thead>
+      <tbody>
+        {% for language in site.languages %}
+          <tr>
+            <td>{{ language.name }}</td>
+            <td>
+              {% if language.done %}✓ {% translate "Translated" %}
+              {% else %}
+                <ul>
+                  {% if language.untranslated %}<li>{% blocktranslate count counter=language.untranslated %}{{ counter }} text missing or changed{% plural %}{{ counter }} texts missing or changed{% endblocktranslate %}</li>{% endif %}
+                  {% if language.translating %}<li>{% translate "Ponyglot is translating" %}</li>{% endif %}
+                  {% if language.held %}<li>{% blocktranslate count counter=language.held %}{{ counter }} text held by QA in Ponyglot{% plural %}{{ counter }} texts held by QA in Ponyglot{% endblocktranslate %}</li>{% endif %}
+                  {% if language.waiting %}<li>{% blocktranslate count counter=language.waiting %}{{ counter }} translation waiting to be applied{% plural %}{{ counter }} translations waiting to be applied{% endblocktranslate %}</li>{% endif %}
+                </ul>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="w-mt-6">
+      {% if site.translate_languages and not site.translating %}
+        <form method="post" action="{% url 'wagtail_ponyglot:dashboard_action' 'translate' %}" style="display:inline">{% csrf_token %}
+          {% for code in site.translate_languages %}<input type="hidden" name="languages" value="{{ code }}">{% endfor %}
+          <button class="button" type="submit">{% translate "Translate everything missing or changed" %}</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{% url 'wagtail_ponyglot:dashboard_action' 'fetch' %}" style="display:inline">{% csrf_token %}
+        <button class="button button-secondary" type="submit">{% translate "Sync now" %}</button>
+      </form>
+    </div>
+    <p class="help">
+      {% if last_run %}{% blocktranslate with when=last_run.finished_at|timesince %}Last sync: {{ when }} ago.{% endblocktranslate %}{% endif %}
+      {% if sync_overdue %}{% translate "No sync ran lately: is the sync worker running? “Sync now” sends changes and fetches finished translations." %}{% endif %}
+    </p>
+    {% if site.jobs %}
+      <h2 class="w-mt-8">{% translate "Recent jobs" %}</h2>
+      <table class="listing">
+        <thead><tr><th>{% translate "Job" %}</th><th>{% translate "Status" %}</th><th>{% translate "Languages" %}</th><th>{% translate "Progress" %}</th></tr></thead>
+        <tbody>{% for job in site.jobs %}<tr><td>{{ job.type }}</td><td>{{ job.status }}</td><td>{{ job.languages|join:", "|upper|default:_("all") }}</td><td>{{ job.done_segments }} / {{ job.estimated_segments }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {# The documents that need attention #}
+    <h2 class="w-mt-8">{% translate "Documents that need attention" %}</h2>
+    {% if failed or unsent %}
+      <p>
+        {% if failed %}<strong>{% blocktranslate count n=failed %}{{ n }} document couldn't be sent to Ponyglot.{% plural %}{{ n }} documents couldn't be sent to Ponyglot.{% endblocktranslate %}</strong>{% endif %}
+        {% if unsent %}{% blocktranslate count n=unsent %}{{ n }} change is sent with the next sync.{% plural %}{{ n }} changes are sent with the next sync.{% endblocktranslate %}{% endif %}
+      </p>
+    {% endif %}
+    <form method="get" class="w-flex w-flex-wrap w-gap-4 w-items-end w-mb-4">
+      <div><label class="w-field__label" for="ponyglot-prefix">{% translate "Content type" %}</label>
+        <select id="ponyglot-prefix" name="prefix" onchange="this.form.submit()">
+          <option value="">{% translate "All" %}</option>
+          {% for kind in kinds %}<option value="{{ kind.prefix }}"{% if kind.prefix == prefix %} selected{% endif %}>{{ kind.label|capfirst }}</option>{% endfor %}
+        </select></div>
+      <div><label class="w-field__label" for="ponyglot-language">{% translate "Language" %}</label>
+        <select id="ponyglot-language" name="language" onchange="this.form.submit()">
+          <option value="">{% translate "All" %}</option>
+          {% for lang in languages %}<option value="{{ lang.code }}"{% if lang.code == language %} selected{% endif %}>{{ lang.name }}</option>{% endfor %}
+        </select></div>
+      <noscript><button type="submit" class="button button-secondary">{% translate "Filter" %}</button></noscript>
+    </form>
+    {% if cloud_error %}
+      <div class="help-block help-warning">{% icon name="warning" %}<p>{{ cloud_error }}</p></div>
+    {% elif not rows %}
+      <p>{% if first_page %}{% translate "No more documents need attention." %}{% else %}{% translate "All documents are up to date." %}{% endif %}</p>
+    {% else %}
+      <form method="post" action="{{ action_query }}">{% csrf_token %}
+        <input type="hidden" name="action" value="translate">
+        <table class="listing">
+          <thead><tr>
+            <th><input type="checkbox" aria-label="{% translate 'Select all' %}" onclick="for (const box of this.form.querySelectorAll('input[name=keys]')) box.checked = this.checked"></th>
+            <th>{% translate "Document" %}</th>
+            {% for lang in shown_languages %}<th>{{ lang.name }}</th>{% endfor %}
+          </tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td><input type="checkbox" name="keys" value="{{ row.key }}" aria-label="{{ row.label }}"></td>
+                <td>{% if row.url %}<a href="{{ row.url }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
+                  <div class="help">{{ row.kind|capfirst }}{% if row.path %} · {{ row.path }}{% endif %}</div></td>
+                {% for cell in row.cells %}
+                  <td>
+                    {% if cell.missing %}<div>{% blocktranslate count n=cell.missing %}{{ n }} missing{% plural %}{{ n }} missing{% endblocktranslate %}</div>{% endif %}
+                    {% if cell.stale %}<div>{% blocktranslate count n=cell.stale %}{{ n }} outdated{% plural %}{{ n }} outdated{% endblocktranslate %}</div>{% endif %}
+                    {% if cell.to_apply %}<div>{% if cell.apply_url %}<a href="{{ cell.apply_url }}">{% endif %}{% blocktranslate count n=cell.to_apply %}{{ n }} to apply{% plural %}{{ n }} to apply{% endblocktranslate %}{% if cell.apply_url %}</a>{% endif %}</div>{% endif %}
+                    {% if cell.with_editors %}<div class="help">{% blocktranslate count n=cell.with_editors %}{{ n }} in a draft{% plural %}{{ n }} in a draft{% endblocktranslate %}</div>{% endif %}
+                    {% if cell.held %}<div>{% if cell.held_url %}<a href="{{ cell.held_url }}" target="_blank" rel="noopener">{% endif %}{% blocktranslate count n=cell.held %}{{ n }} held by QA{% plural %}{{ n }} held by QA{% endblocktranslate %}{% if cell.held_url %} ↗</a>{% endif %}</div>{% endif %}
+                    {% if not cell.untranslated and not cell.to_apply and not cell.with_editors and not cell.held %}✓{% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <button class="button w-mt-4" type="submit">{% if language %}{% translate "Translate the selected documents (this language)" %}{% else %}{% translate "Translate the selected documents" %}{% endif %}</button>
+      </form>
+      <p class="help">{% translate "“In a draft”: the translation was written into a draft; it is done once an editor publishes it. “Held by QA”: decide it in Ponyglot (opens in a new tab)." %}</p>
+    {% endif %}
+    <p>
+      {% if first_page %}<a href="{{ first_url }}">{% translate "First page" %}</a>{% endif %}
+      {% if first_page and next_url %} · {% endif %}
+      {% if next_url %}<a href="{{ next_url }}">{% translate "Next page" %} →</a>{% endif %}
+    </p>
+  </div>
+{% endblock %}

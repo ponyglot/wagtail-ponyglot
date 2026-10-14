@@ -1,0 +1,18 @@
+{% load i18n wagtailadmin_tags %}<section class="w-mb-8" aria-labelledby="ponyglot-panel-heading">
+  <h2 id="ponyglot-panel-heading" class="w-h3">{% icon name="globe" classname="w-mr-1" %}{% translate "Translations" %}</h2>
+  {% if error %}
+    <p class="help">{% blocktranslate %}Ponyglot can't be reached right now: {{ error }}{% endblocktranslate %}</p>
+  {% elif all_done %}
+    <p>✓ {% translate "Every language is up to date." %}</p>
+  {% else %}
+    <ul>
+      {% for lang in languages %}
+        <li><strong>{{ lang.name }}</strong>:
+          {% if lang.untranslated or lang.review or lang.held %}
+            {% if lang.untranslated %}{% blocktranslate count n=lang.untranslated %}{{ n }} missing or changed{% plural %}{{ n }} missing or changed{% endblocktranslate %}{% endif %}{% if lang.untranslated and lang.review %} · {% endif %}{% if lang.review %}{% blocktranslate count n=lang.review %}{{ n }} to review{% plural %}{{ n }} to review{% endblocktranslate %}{% endif %}{% if lang.held %} · {% blocktranslate count n=lang.held %}{{ n }} held by QA{% plural %}{{ n }} held by QA{% endblocktranslate %}{% endif %}
+          {% else %}✓{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <p><a href="{{ dashboard_url }}">{% translate "Open the translation dashboard" %}</a></p>
+</section>
