@@ -9,6 +9,7 @@
     <form method="post" action="{% url 'wagtail_ponyglot:translate' key %}">{% csrf_token %}
       {% for code in languages %}<input type="hidden" name="languages" value="{{ code }}">{% endfor %}
       <input type="hidden" name="confirm" value="1">
+      {% if publish_requested %}<input type="hidden" name="publish" value="1">{% endif %}
       <button class="button" type="submit">{% translate "Translate" %}</button>
       <a class="button button-secondary" href="{% url 'wagtail_ponyglot:status' key %}">{% translate "Cancel" %}</a>
     </form>

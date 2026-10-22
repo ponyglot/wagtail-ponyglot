@@ -99,6 +99,16 @@ the translation memory). Deleting the translated page rejects what was waiting i
 **QA:** wagtail-localize's editor doesn't show Ponyglot's QA findings, so translations with QA
 errors stay in Ponyglot's review queue (dashboard) until they're fixed or released there.
 
+## Publish right away
+
+On the Ponyglot view of a page or snippet, and for documents selected on the dashboard,
+editors who may publish (`can_publish()` for pages, `publish_<model>` for snippets) can tick
+**Publish the translation right away** (`PONYGLOT["PUBLISH_BY_DEFAULT"]` pre-ticks it). The
+draft revision is then published in their name when the translation arrives (Wagtail's log
+shows them), if no QA error was found, the draft has no editor's changes or other translations
+waiting, and the parent page is live in that language. Snippets without draft states keep
+their flow. Otherwise the draft waits for review, and the sync report says why.
+
 ## "Machine translate" in wagtail-localize
 
 ```python

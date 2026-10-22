@@ -40,10 +40,12 @@
       </tbody>
     </table>
 
+    {% if translate_due and not translating %}<div class="w-mt-6">{% include "admin/ponyglot/partials/publish_choice.html" %}</div>{% endif %}
     <div class="w-mt-6">
       {% if translate_due and not translating %}
         <form method="post" action="{% url 'wagtail_ponyglot:translate' key %}" style="display:inline">{% csrf_token %}
           {% for code in untranslated %}<input type="hidden" name="languages" value="{{ code }}">{% endfor %}
+          {% include "admin/ponyglot/partials/publish_field.html" %}
           <button class="button" type="submit">{% translate "Translate what's missing or changed" %}</button>
         </form>
       {% endif %}

@@ -109,6 +109,7 @@
             {% endfor %}
           </tbody>
         </table>
+        <div class="w-mt-4">{% include "admin/ponyglot/partials/publish_choice.html" %}{% include "admin/ponyglot/partials/publish_field.html" %}</div>
         <button class="button w-mt-4" type="submit">{% if language %}{% translate "Translate the selected documents (this language)" %}{% else %}{% translate "Translate the selected documents" %}{% endif %}</button>
       </form>
       <p class="help">{% translate "“In a draft”: the translation was written into a draft; it is done once an editor publishes it. “Held by QA”: decide it in Ponyglot (opens in a new tab)." %}</p>

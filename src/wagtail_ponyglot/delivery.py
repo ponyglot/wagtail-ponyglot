@@ -33,6 +33,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
+from ponyglot import publishing
 from ponyglot.exclusions import is_excluded
 from ponyglot.fingerprint import fingerprint
 from ponyglot.models import Suggestion, SuggestionStatus
@@ -71,15 +73,66 @@ def deliver(adapter, results):
         else:
             groups[(result["unit"], result["language"])].append((obj, result))
     # Parents first: a translated page needs its parent in the same locale.
-    for (_, language), items in sorted(groups.items(), key=lambda group: _depth(group[1][0][0])):
+    for (_key, language), items in sorted(groups.items(), key=lambda group: _depth(group[1][0][0])):
         obj = items[0][0]
         with transaction.atomic():
-            fresh = [s for s in (_store(adapter, result) for _, result in items) if s]
+            fresh = [s for s in (_store(adapter, result) for _obj, result in items) if s]
             if fresh:
+                untouched = _untouched(obj, language)
                 write(adapter, obj, language, fresh)
-        handled += [result["id"] for _, result in items]
+                results = [result for _obj, result in items]
+                publish_requested(adapter, obj, language, results, untouched)
+        handled += [result["id"] for _obj, result in items]
     retry_waiting(adapter)
     return handled
+
+
+def _untouched(obj, language):
+    """Whether the translation has no draft changes but this connector's (before writing)."""
+    locale = locale_for(language)
+    target = obj.get_translation_or_none(locale) if locale else None
+    if target is None or not has_drafts(target) or not target.has_unpublished_changes:
+        return True
+    revision = target.get_latest_revision()
+    return revision is not None and revision.user_id == service_user().pk
+
+
+def publish_requested(adapter, obj, language, results, untouched):
+    """Publish the translation as the editor who asked for it (ponyglot.publishing), if its
+    draft holds only these translations; otherwise it stays a draft and the sync report says
+    why."""
+    user, reason = publishing.editor(results)
+    if user is None:
+        if reason:
+            publishing.not_published(adapter.external_key(obj), language, reason)
+        return
+    key = adapter.external_key(obj)
+    ids = [result["id"] for result in results]
+    drafted = Suggestion.objects.filter(result_id__in=ids, status=SuggestionStatus.DRAFTED)
+    target = obj.get_translation_or_none(locale_for(language))
+    if not has_drafts(obj):
+        reason = _("an editor saves translations of this snippet")
+    elif target is None or not drafted.exists():
+        reason = _("not written (translated by hand, or the parent page isn't translated)")
+    elif not untouched:
+        reason = _("the draft has an editor's changes")
+    elif publishing.others_waiting(key, language, ids):
+        reason = _("the draft holds other translations waiting for review")
+    elif not adapter.can_publish(user, obj, language):
+        reason = _("the editor may not publish it (any more)")
+    elif is_page(target) and target.get_parent().depth > 1 and not target.get_parent().live:
+        reason = _("its parent page isn't live in this language")
+    if reason:
+        publishing.not_published(key, language, reason)
+        return
+    revision = target.get_latest_revision()
+    try:
+        with transaction.atomic():
+            # Before publishing: publishing a translation reports its drafted texts as approved.
+            publishing.mark(drafted, user)
+            revision.publish(user=user)
+    except Exception as error:  # noqa: BLE001 (e.g. a validation error; the draft stays)
+        publishing.not_published(key, language, str(error) or type(error).__name__)
 
 
 def retry_waiting(adapter):

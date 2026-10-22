@@ -84,3 +84,15 @@ def test_publishing_the_source_marks_it_dirty(article):
     article.title = "Fish and chips"
     article.save_revision().publish()
     assert SyncState.objects.get().external_key == f"wagtail:page:{article.translation_key}"
+
+
+def test_prune_finds_pages_from_another_database(adapter, article, api, cloud):
+    """Seeding a second database gives the same page another translation key: the cloud's unit
+    of the first one has no page here."""
+    sync.backfill()
+    sync.run(api)
+    gone = "wagtail:page:1134fa17-8f41-472b-bd25-a5d61ef89b5c"
+    cloud.units[gone] = {"external_key": gone, "label": article.title, "segments": []}
+    assert [key for key, _ in sync.prune(api).orphans] == [gone]
+    sync.prune(api, delete=True)
+    assert cloud.deleted == [gone] and adapter.external_key(article) in cloud.units

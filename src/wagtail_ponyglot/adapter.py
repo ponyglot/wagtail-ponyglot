@@ -295,6 +295,18 @@ class WagtailAdapter(Adapter):
     def status_after_write(self, obj):
         return self.applied_status
 
+    def can_publish(self, user, obj, language=None):
+        """Publishing right away on request (ponyglot.publishing): pages and snippets with
+        draft states, for editors Wagtail lets publish them (the translation, if it exists)."""
+        if not (user and user.is_active and has_drafts(obj)):
+            return False
+        locale = locale_for(language) if language else None
+        target = obj.get_translation_or_none(locale) if locale else None
+        if is_page(obj):
+            return (target or obj).permissions_for_user(user).can_publish()
+        meta = obj._meta
+        return user.has_perm(f"{meta.app_label}.publish_{meta.model_name}")
+
     def deliver(self, results):
         from .delivery import deliver
 

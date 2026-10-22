@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
-from ponyglot import sync
+from ponyglot import publishing, sync
 from ponyglot.adapters import registry
 from ponyglot.client import APIError, Client, ConfigurationError
 from ponyglot.conf import get_config
@@ -151,6 +151,7 @@ def status(request, key):
     obj = _object(request, key)
     context = overview(obj, refresh=True)
     context["title"] = _("Translations of “%s”") % obj
+    context["publish"] = publishing.choice(request.user, _adapter(), obj)
     return render(request, "wagtail_ponyglot/status.html", context)
 
 
@@ -163,6 +164,7 @@ def translate(request, key):
     if request.method != "POST":
         return _back(obj)
     languages = request.POST.getlist("languages")
+    publish = publishing.requested(request) and _adapter().can_publish(request.user, obj)
     try:
         client = _client()
         sync.push(client, sync.Report(), keys=[key])  # what the editor sees is what's sent
@@ -171,6 +173,8 @@ def translate(request, key):
             payload["languages"] = languages
         if request.POST.get("confirm"):
             payload["confirm"] = True
+        if publish:
+            payload.update(publishing.job_options(request))
         job = client.create_job(**payload)
     except APIError as error:
         if error.code == "confirmation_required":
@@ -182,6 +186,7 @@ def translate(request, key):
                     "key": key,
                     "estimate": error.data.get("estimate", {}),
                     "languages": languages,
+                    "publish_requested": publish,
                     "title": _("Confirm translation"),
                 },
             )
@@ -190,14 +195,17 @@ def translate(request, key):
     except ConfigurationError as error:
         messages.error(request, str(error))
         return _back(obj)
-    messages.success(
-        request,
-        _(
+    if publish:
+        message = _(
+            "Translation requested (%(segments)s texts). When it's done, “Fetch translations "
+            "now” brings it in and publishes it as you (or wait for the next scheduled sync)."
+        )
+    else:
+        message = _(
             "Translation requested (%(segments)s texts). When it's done, “Fetch translations "
             "now” brings it into your drafts (or wait for the next scheduled sync)."
         )
-        % {"segments": job.get("estimated_segments", 0)},
-    )
+    messages.success(request, message % {"segments": job.get("estimated_segments", 0)})
     return _back(obj)
 
 

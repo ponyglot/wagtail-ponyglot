@@ -138,3 +138,13 @@ def test_the_home_page_panel(admin, synced, article):
 
 def test_the_panel_is_only_for_dashboard_users(editor, synced):
     assert "Open the translation dashboard" not in editor.get("/admin/").content.decode()
+
+
+def test_selected_documents_can_be_published_right_away(admin, synced, article):
+    assert "Publish the translation right away" in admin.get(URL).content.decode()
+    synced.confirm_above = 1
+    page = admin.post(URL, {"action": "translate", "keys": [key(article)], "publish": "1"})
+    assert 'name="publish" value="1"' in page.content.decode()
+    admin.post(URL, {"action": "translate", "keys": [key(article)], "publish": "1", "confirm": "1"})
+    [job] = synced.jobs.values()
+    assert job["publish"] is True
