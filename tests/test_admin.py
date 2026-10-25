@@ -100,7 +100,8 @@ def test_buttons(adapter, article, admin, locales):
         for button in hook(article, admin.user, "edit")
     ]
     [ours] = [button for button in buttons if button.url == url(adapter, article)]
-    assert ours.allow_in_dropdown and "button-secondary" not in ours.classname  # a menu item
+    # A menu item (Wagtail 7.0's Button has no `allow_in_dropdown`: always in the menu).
+    assert getattr(ours, "allow_in_dropdown", True) and "button-secondary" not in ours.classname
     german = article.copy_for_translation(locales["de"])
     buttons = [
         button.url

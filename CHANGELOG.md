@@ -34,4 +34,4 @@ First release: Ponyglot for Wagtail pages, through wagtail-localize. Depends on 
   dashboard's documents; the draft revision is published in the requesting editor's name when
   the translation arrives, unless QA found an error, the draft has other changes, the editor
   may not publish or the parent page isn't live in that language.
-- Tested on Wagtail 7.0 LTS (Django 5.2) and Wagtail 8 (Django 5.2, 6.0): `make matrix`.
+- Tested on Wagtail 7.0 LTS (Django 5.2) and Wagtail 8 (Django 5.2, 6.0, 6.1): `make matrix`.

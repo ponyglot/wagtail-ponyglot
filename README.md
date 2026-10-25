@@ -1,5 +1,11 @@
 # wagtail-ponyglot
 
+[![PyPI](https://img.shields.io/pypi/v/wagtail-ponyglot)](https://pypi.org/project/wagtail-ponyglot/)
+[![Coverage](https://codecov.io/gh/ponyglot/wagtail-ponyglot/branch/main/graph/badge.svg)](https://codecov.io/gh/ponyglot/wagtail-ponyglot)
+[![Python versions](https://img.shields.io/pypi/pyversions/wagtail-ponyglot)](https://pypi.org/project/wagtail-ponyglot/)
+[![Django versions](https://img.shields.io/pypi/frameworkversions/django/wagtail-ponyglot)](https://www.djangoproject.com/)
+[![Wagtail versions](https://img.shields.io/pypi/frameworkversions/wagtail/wagtail-ponyglot)](https://wagtail.org/)
+
 Wagtail connector for Ponyglot: translate pages and snippets through **wagtail-localize** with
 glossary, translation memory and delta sync. Translations arrive as **drafts** in wagtail-localize's
 translation editor; nothing is published until an editor publishes it.
@@ -143,6 +149,6 @@ make check     # ruff and the tests (SQLite)
 make matrix    # every supported Python × Django × Wagtail combination
 ```
 
-Supported: Wagtail 7.0 LTS with Django 5.2, Wagtail 8 with Django 5.2 and 6.0.
+Supported: Wagtail 7.0 LTS with Django 5.2, Wagtail 8 with Django 5.2, 6.0 and 6.1.
 
 BSD-3-Clause. Contact: hello@ponyglot.app
