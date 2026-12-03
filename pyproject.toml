@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "wagtail-ponyglot"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Wagtail connector for Ponyglot: translate pages and snippets through wagtail-localize with glossary, translation memory and delta sync."
 readme = "README.md"
 license = "BSD-3-Clause"
